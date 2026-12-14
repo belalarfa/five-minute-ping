@@ -1,0 +1,43 @@
+name: ping
+
+# Calls the app's five-minute tick (prayer reminders, activity alarms,
+# assessment alerts). The endpoint needs no key: it runs at most once every
+# four minutes and sends each reminder only once.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+    # Twice a month: a tiny commit, because GitHub switches off scheduled
+    # workflows in a repository with no activity for 60 days.
+    - cron: "17 3 1,15 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    if: github.event.schedule != '17 3 1,15 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Tick
+        env:
+          URL: https://family-academic-os.vercel.app/api/cron/salah
+        run: curl -fsS -m 60 --retry 2 --retry-delay 10 "$URL"; echo
+
+  keepalive:
+    if: github.event.schedule == '17 3 1,15 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keep the schedule alive
+        run: |
+          date -u +%FT%TZ > .keepalive
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .keepalive
+          git commit -m "keepalive"
+          git push
